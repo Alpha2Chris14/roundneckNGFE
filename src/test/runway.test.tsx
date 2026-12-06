@@ -6,13 +6,13 @@ import Runway, { place } from '@/components/runway/Runway';
 import { CartProvider, useCart } from '@/context/CartContext';
 import { StoreProvider } from '@/context/StoreContext';
 import { ToastProvider } from '@/context/ToastContext';
-import type { Look, ProductCard, RunwaySettings } from '@/lib/types';
+import type { Look, LookPiece, ProductCard, RunwaySettings } from '@/lib/types';
 
-const card = (id: number, name: string, over: Partial<ProductCard> = {}): ProductCard => ({
+const card = (id: number, name: string, over: Partial<ProductCard> = {}): LookPiece => ({
   id, name, slug: name.toLowerCase().replace(/ /g, '-'), short_description: null, image: `https://cdn/${id}.jpg`, image_alt: null, currency: 'NGN', price_from: 700000, original_price_from: 850000,
-  on_sale: true, has_variants: false, default_variant_id: id * 10, in_stock: true, is_featured: false, rating: { avg: 0, count: 0 }, ...over,
+  on_sale: true, has_variants: false, default_variant_id: id * 10, in_stock: true, is_featured: false, rating: { avg: 0, count: 0 }, variant_id: null, variant_title: null, ...over,
 });
-const look = (id: number, title: string, pieces: ProductCard[]): Look => ({
+const look = (id: number, title: string, pieces: LookPiece[]): Look => ({
   id, title, slug: title.toLowerCase().replace(/ /g, '-'), image_url: `https://cdn/look${id}.png`, instagram_handle: 'velvetica.studio',
   pins: pieces.map((p, i) => ({ id: id * 100 + i, number: i + 1, x: 50, y: 20 + i * 30, label: p.name, product_id: p.id, product_slug: p.slug, variant_id: null })), pieces,
 });
@@ -27,7 +27,7 @@ function CartFlightProbe() {
   return <output data-testid="cart-flight">{flight?.image ?? ''}</output>;
 }
 
-function setup(s: RunwaySettings = settings) {
+function setup(s: RunwaySettings = settings, runwayLooks: Look[] = looks) {
   const calls: { url: string; method: string; body?: string }[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input); calls.push({ url, method: init?.method ?? 'GET', body: init?.body as string | undefined });
@@ -36,7 +36,7 @@ function setup(s: RunwaySettings = settings) {
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={client}><MemoryRouter><ToastProvider><StoreProvider><CartProvider><button data-cart-target /><CartFlightProbe /><Runway looks={looks} settings={s} /></CartProvider></StoreProvider></ToastProvider></MemoryRouter></QueryClientProvider>,
+    <QueryClientProvider client={client}><MemoryRouter><ToastProvider><StoreProvider><CartProvider><button data-cart-target /><CartFlightProbe /><Runway looks={runwayLooks} settings={s} /></CartProvider></StoreProvider></ToastProvider></MemoryRouter></QueryClientProvider>,
   );
   return calls;
 }
@@ -54,14 +54,22 @@ describe('runway layout maths', () => {
     expect(place(-1, 'morph').opacity).toBe(0);
     expect(place(2, 'morph').opacity).toBe(0);
   });
-  it('ring (phone): neighbours turn away from the front model', () => {
-    expect(place(1, 'ring').rotate).toBeLessThan(0);
-    expect(place(-1, 'ring').rotate).toBeGreaterThan(0);
+  it('gallery arc: sharp neighbors stay spaced while farther poses recede', () => {
+    expect(place(1, 'ring').rotate).toBe(-13);
+    expect(place(-1, 'ring').rotate).toBe(13);
     expect(place(0, 'ring').rotate).toBeCloseTo(0);
-    expect(place(2, 'ring').opacity).toBe(0);
+    expect(place(1, 'ring', 27).x).toBe(32);
+    expect(place(-1, 'ring', 27).x).toBe(-32);
+    expect(place(1, 'ring', 27).scale).toBeGreaterThan(place(0, 'ring', 27).scale);
+    expect(place(1, 'ring', 27).opacity).toBe(1);
+    expect(place(2, 'ring', 27).opacity).toBeLessThan(0.5);
+    expect(place(3, 'ring', 27).opacity).toBe(0);
   });
-  it('queue: an even row', () => {
+  it('editorial trio: three full-size models have even, symmetric spacing', () => {
+    expect(place(0, 'queue').scale).toBe(1);
     expect(place(1, 'queue').scale).toBe(place(0, 'queue').scale);
+    expect(place(1, 'queue').x).toBe(-place(-1, 'queue').x);
+    expect(place(2, 'queue').opacity).toBe(0);
   });
 });
 
@@ -74,6 +82,28 @@ describe('Runway component', () => {
     expect(screen.getByRole('button', { name: /Pin 3: Sweatshirt/ })).toBeTruthy();
     expect(screen.getByText('3 pieces')).toBeTruthy();
     expect(screen.getByText('@velvetica.studio')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Runway display style' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Catwalk Cinema' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('lets shoppers switch the runway presentation', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Gallery Arc' }));
+    expect(screen.getByRole('button', { name: 'Gallery Arc' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Editorial Trio' }));
+    expect(screen.getByRole('button', { name: 'Editorial Trio' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('animates ring cards as the selected look advances', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Gallery Arc' }));
+    const firstCard = document.querySelector('[aria-label="1 of 3: The City Edit"]') as HTMLDivElement;
+    const initialTransform = firstCard.style.transform;
+    expect(firstCard.style.transition).toContain('transform 700ms');
+    expect(firstCard.style.filter).toBe('none');
+    fireEvent.click(screen.getByRole('button', { name: 'Next look' }));
+    expect(firstCard.style.transform).not.toBe(initialTransform);
+    expect(firstCard.style.filter).toBe('none');
   });
 
   it('only the active look has pins; moving on swaps pins, panel and progress label', () => {
@@ -133,6 +163,22 @@ describe('Runway component', () => {
     setup();
     const piece = document.getElementById('piece-3')!;
     expect(within(piece).getByRole('button', { name: /Choose options for Sweatshirt/ })).toBeTruthy();
+  });
+
+  it('adds every explicitly mapped variant to the cart in one request', async () => {
+    const mappedLook = look(9, 'Complete look', [
+      { ...card(11, 'Blue joggers'), variant_id: 111, variant_title: 'Blue / Medium' },
+      { ...card(12, 'Cream polo'), variant_id: 222, variant_title: 'Cream / Large' },
+    ]);
+    const calls = setup(settings, [mappedLook]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add all pieces to cart' }));
+
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.url.endsWith('/cart/items/bulk'))).toBe(true));
+    const request = calls.find((call) => call.method === 'POST' && call.url.endsWith('/cart/items/bulk'))!;
+    expect(JSON.parse(request.body!)).toEqual({
+      items: [{ variant_id: 111, quantity: 1 }, { variant_id: 222, quantity: 1 }],
+    });
   });
 
   it('renders nothing when there are no looks', () => {

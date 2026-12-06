@@ -33,14 +33,14 @@ export default function Header() {
   const brandName = store?.name && store.name !== 'My Store' ? store.name : 'Roundneckng';
 
   return (
-    <header className="sticky top-0 z-40 bg-white/90 backdrop-blur">
+    <header className="sticky top-0 z-40 bg-paper/90 backdrop-blur">
       {announcement && <div className="bg-ink px-4 py-2 text-center text-xs font-medium text-white">{announcement}</div>}
-      <div className="container-x flex h-16 items-center gap-4 border-b border-line">
+      <div className="container-x flex h-16 items-center gap-2 border-b border-line sm:gap-4">
         <button className="md:hidden" onClick={() => setMenu(true)} aria-label="Open menu"><IconMenu /></button>
-        <Link to="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
+        <Link to="/" className="flex items-center gap-1.5 text-base font-bold tracking-tight sm:gap-2 sm:text-lg">
           {store?.settings.logo_url
             ? <img src={store.settings.logo_url} alt={store.name} className="h-7" />
-            : <><img src="/brand-mark.png" alt="" className="h-8 w-7 object-contain" /><span>{brandName}</span></>}
+            : <><img src="/brand-mark.png" alt="" className="brand-mark h-7 w-6 object-contain sm:h-8 sm:w-7" /><span>{brandName}</span></>}
         </Link>
         <nav className="ml-6 hidden items-center gap-6 text-sm font-medium md:flex">
           <NavLink to="/shop" className={({ isActive }) => (isActive ? 'text-ink' : 'text-ink/65 hover:text-ink')}>Shop</NavLink>
@@ -49,8 +49,8 @@ export default function Header() {
           <Link to="/blog" className="text-ink/65 hover:text-ink">Journal</Link>
         </nav>
 
-        <div className="ml-auto flex items-center gap-1 sm:gap-3">
-          <button onClick={toggleTheme} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} className="grid h-10 w-10 place-items-center">
+        <div className="ml-auto flex items-center gap-0 sm:gap-3">
+          <button onClick={toggleTheme} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} className="grid h-8 w-8 place-items-center sm:h-10 sm:w-10">
             {theme === 'light' ? <IconMoon /> : <IconSun />}
           </button>
           {searching ? (
@@ -62,15 +62,15 @@ export default function Header() {
                 </ul>
               )}
             </form>
-          ) : <button onClick={() => setSearching(true)} aria-label="Search" className="grid h-10 w-10 place-items-center"><IconSearch /></button>}
+          ) : <button onClick={() => setSearching(true)} aria-label="Search" className="grid h-8 w-8 place-items-center sm:h-10 sm:w-10"><IconSearch /></button>}
 
           {store && store.currencies.length > 1 && (
             <select value={currency} onChange={(e) => setCurrency(e.target.value)} aria-label="Currency" className="hidden rounded-lg border border-line bg-white px-2 py-1.5 text-xs font-medium sm:block">
               {[store.base_currency, ...store.currencies.map((c) => c.code).filter((c) => c !== store.base_currency)].map((c) => <option key={c}>{c}</option>)}
             </select>
           )}
-          <Link to={signedIn ? '/account' : '/login'} aria-label="Account" className="grid h-10 w-10 place-items-center"><IconUser /></Link>
-          <button onClick={() => setOpen(true)} data-cart-target aria-label={`Cart, ${count} items`} className="relative grid h-10 w-10 place-items-center">
+          <Link to={signedIn ? '/account' : '/login'} aria-label="Account" className="hidden h-10 w-10 place-items-center sm:grid"><IconUser /></Link>
+          <button onClick={() => setOpen(true)} data-cart-target aria-label={`Cart, ${count} items`} className="relative grid h-8 w-8 place-items-center sm:h-10 sm:w-10">
             <IconBag />
             {count > 0 && <span className="absolute right-0 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ink px-1 text-[10px] font-bold text-white">{count}</span>}
           </button>
@@ -86,6 +86,7 @@ export default function Header() {
           <nav className="flex flex-col gap-1 p-4 text-lg font-medium">
             <Link onClick={() => setMenu(false)} to="/shop" className="rounded-lg px-2 py-3 hover:bg-mist">Shop all</Link>
             <a onClick={() => setMenu(false)} href="/#shop-the-look" className="rounded-lg px-2 py-3 hover:bg-mist">Shop the look</a>
+            <Link onClick={() => setMenu(false)} to={signedIn ? '/account' : '/login'} className="rounded-lg px-2 py-3 hover:bg-mist">My account</Link>
             {nav.map((n) => <Link key={n.to + n.label} onClick={() => setMenu(false)} to={n.to} className="rounded-lg px-2 py-3 hover:bg-mist">{n.label}</Link>)}
             <Link onClick={() => setMenu(false)} to="/blog" className="rounded-lg px-2 py-3 hover:bg-mist">Journal</Link>
             <Link onClick={() => setMenu(false)} to="/track" className="rounded-lg px-2 py-3 hover:bg-mist">Track order</Link>

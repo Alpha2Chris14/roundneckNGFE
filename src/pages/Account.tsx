@@ -8,6 +8,8 @@ import { useToast } from '@/context/ToastContext';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { COUNTRIES } from '@/lib/countries';
 import type { Address, Paged } from '@/lib/types';
+import { IconBag, IconStar, IconUser } from '@/components/icons';
+import { MapAddressSelector } from '@/components/MapAddressSelector';
 
 export function RequireAuth({ children }: { children: React.ReactNode }) {
   const { signedIn, loading } = useAuth();
@@ -19,13 +21,33 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
 
 export function AccountLayout() {
   const { user, logout } = useAuth();
-  const tab = ({ isActive }: { isActive: boolean }) => `rounded-full px-4 py-2 text-sm font-medium ${isActive ? 'bg-ink text-white' : 'text-ink/70 hover:bg-mist'}`;
+  const linkStyle = ({ isActive }: { isActive: boolean }) => `flex min-w-0 flex-col items-center gap-1 rounded-xl px-2 py-2 text-[10px] font-semibold transition sm:min-w-[66px] sm:text-xs lg:w-full lg:px-1 ${isActive ? 'bg-violet-100 text-violet-900' : 'text-slate-600 hover:bg-violet-50 hover:text-violet-900'}`;
+  const avatar = (user?.name ?? user?.email ?? 'A').trim().slice(0, 1).toUpperCase();
   return (
-    <div className="container-x py-10">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-3xl font-semibold tracking-tight">My account</h1><p className="text-sm text-ink/55">{user?.name} · {user?.email}</p></div><button onClick={logout} className="btn btn-outline">Sign out</button></div>
-      {user && !user.email_verified && <p className="mb-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Please verify your email: check your inbox. <button className="underline" onClick={() => api('auth/email/resend', { method: 'POST' }).catch(() => undefined)}>Resend link</button></p>}
-      <nav className="mb-8 flex gap-2 overflow-x-auto"><NavLink end to="/account" className={tab}>Orders</NavLink><NavLink to="/account/addresses" className={tab}>Addresses</NavLink><NavLink to="/account/profile" className={tab}>Profile & security</NavLink></nav>
-      <Outlet />
+    <div className="container-x py-5 sm:py-8">
+      {user && !user.email_verified && <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Please verify your email address. Check your inbox for the confirmation link. <button className="ml-1 font-semibold underline" onClick={() => api('auth/email/resend', { method: 'POST' }).catch(() => undefined)}>Resend link</button></p>}
+      <div className="overflow-hidden rounded-[26px] border border-slate-200 bg-[#f2f3f4] shadow-sm">
+        <div className="grid min-h-[620px] lg:grid-cols-[82px_minmax(0,1fr)]">
+          <aside className="flex flex-row items-center justify-between gap-2 border-b border-slate-100 bg-white px-3 py-2 lg:flex-col lg:justify-start lg:border-b-0 lg:border-r lg:px-2 lg:py-5">
+            <Link to="/" aria-label="Roundneck home" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-900 text-sm font-black text-white">R</Link>
+            <nav aria-label="Account navigation" className="no-scrollbar flex min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto lg:mt-7 lg:flex-col lg:justify-start lg:gap-2">
+              <NavLink end to="/account" className={linkStyle}><IconUser width={19} height={19} /><span>Dashboard</span></NavLink>
+              <NavLink to="/shop" className={linkStyle}><IconBag width={19} height={19} /><span>Products</span></NavLink>
+              <Link to="/account#favorites" className={linkStyle({ isActive: false })}><IconStar width={19} height={19} /><span>Favorites</span></Link>
+              <NavLink to="/account/orders" className={linkStyle}><IconBag width={19} height={19} /><span>My orders</span></NavLink>
+              <NavLink to="/account/addresses" className={linkStyle}><span aria-hidden="true">⌖</span><span>Addresses</span></NavLink>
+              <NavLink to="/account/profile" className={linkStyle}><IconUser width={19} height={19} /><span>Profile</span></NavLink>
+            </nav>
+            <div className="flex min-w-0 items-center gap-2 lg:mt-auto lg:w-full lg:flex-col lg:gap-1">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-100 text-sm font-bold text-violet-900">{avatar}</span>
+              <span className="hidden max-w-[74px] text-center text-[10px] leading-3 text-slate-700 lg:block">{user?.name ?? 'Account'}</span>
+              <span className="hidden max-w-[74px] break-all text-center text-[8px] leading-3 text-slate-500 lg:block">{user?.email}</span>
+              <button onClick={logout} className="text-[10px] font-medium text-slate-500 hover:text-violet-900">Sign out</button>
+            </div>
+          </aside>
+          <main className="min-w-0 p-4 sm:p-6 lg:p-8"><Outlet /></main>
+        </div>
+      </div>
     </div>
   );
 }
@@ -84,6 +106,7 @@ export function AccountAddresses() {
           <Field label="Phone"><input className="input" value={edit.phone ?? ''} onChange={(e) => set('phone', e.target.value)} /></Field>
           <Field label="First name" error={err?.field('first_name')}><input required className="input" value={edit.first_name} onChange={(e) => set('first_name', e.target.value)} /></Field>
           <Field label="Last name" error={err?.field('last_name')}><input required className="input" value={edit.last_name} onChange={(e) => set('last_name', e.target.value)} /></Field>
+          <div className="sm:col-span-2"><MapAddressSelector value={edit} onChange={(location) => setEdit((current) => current ? { ...current, ...location } : current)} /></div>
           <div className="sm:col-span-2"><Field label="Address" error={err?.field('line1')}><input required className="input" value={edit.line1} onChange={(e) => set('line1', e.target.value)} /></Field></div>
           <Field label="City" error={err?.field('city')}><input required className="input" value={edit.city} onChange={(e) => set('city', e.target.value)} /></Field>
           <Field label="State / region"><input className="input" value={edit.region ?? ''} onChange={(e) => set('region', e.target.value)} /></Field>

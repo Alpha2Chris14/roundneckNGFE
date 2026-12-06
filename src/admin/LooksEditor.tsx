@@ -8,8 +8,9 @@ import { useDebounced } from '@/lib/hooks';
 import type { RunwaySettings } from '@/lib/types';
 
 interface LookRow { id: number; title: string; slug: string; image_url: string | null; is_active: boolean; position: number; pins_count: number; instagram_handle: string | null }
-interface PinDraft { key: string; product_id: number | null; name: string; label: string; x: number; y: number }
-interface LookFull extends LookRow { pins: { id: number; product_id: number; label: string | null; x: number; y: number; product?: { id: number; name: string } }[] }
+interface VariantRow { id: number; title: string }
+interface PinDraft { key: string; product_id: number | null; variant_id: number | null; variants: VariantRow[]; name: string; label: string; x: number; y: number }
+interface LookFull extends LookRow { pins: { id: number; product_id: number; variant_id: number | null; label: string | null; x: number; y: number; product?: { id: number; name: string; variants: VariantRow[] } }[] }
 interface ProdRow { id: number; name: string; image: string | null }
 
 const staff = { auth: 'staff' as const };
@@ -43,7 +44,7 @@ export default function LooksEditor() {
     if (sel === 'new') { setTitle(''); setHandle(''); setActive(true); setPins([]); setImgUrl(null); return; }
     api<{ data: LookFull }>(`admin/looks/${sel}`, staff).then((r) => {
       const l = r.data; setTitle(l.title); setHandle(l.instagram_handle ?? ''); setActive(l.is_active); setImgUrl(l.image_url);
-      setPins(l.pins.map((p) => ({ key: `p${p.id}`, product_id: p.product_id, name: p.product?.name ?? `Product #${p.product_id}`, label: p.label ?? '', x: p.x, y: p.y })));
+      setPins(l.pins.map((p) => ({ key: `p${p.id}`, product_id: p.product_id, variant_id: p.variant_id, variants: p.product?.variants ?? [], name: p.product?.name ?? `Product #${p.product_id}`, label: p.label ?? '', x: p.x, y: p.y })));
     }).catch((e) => toast(errorMessage(e), 'error'));
   }, [sel, toast]);
   useEffect(() => { if (file) { const u = URL.createObjectURL(file); setImgUrl(u); return () => URL.revokeObjectURL(u); } }, [file]);
@@ -56,7 +57,7 @@ export default function LooksEditor() {
     if (drag.current || pins.length >= 12) return;
     const r = stage.current!.getBoundingClientRect();
     const key = `n${Date.now()}`;
-    setPins((p) => [...p, { key, product_id: null, name: '', label: '', x: Math.round(clamp(((e.clientX - r.left) / r.width) * 100) * 10) / 10, y: Math.round(clamp(((e.clientY - r.top) / r.height) * 100) * 10) / 10 }]);
+    setPins((p) => [...p, { key, product_id: null, variant_id: null, variants: [], name: '', label: '', x: Math.round(clamp(((e.clientX - r.left) / r.width) * 100) * 10) / 10, y: Math.round(clamp(((e.clientY - r.top) / r.height) * 100) * 10) / 10 }]);
     setPickFor(key);
   };
   const move = (e: React.PointerEvent) => { if (!drag.current) return; const pt = pointFrom(e); setPins((ps) => ps.map((p) => (p.key === drag.current ? { ...p, ...pt } : p))); };
@@ -65,7 +66,7 @@ export default function LooksEditor() {
   const save = useMutation({
     mutationFn: async () => {
       if (pins.some((p) => !p.product_id)) throw new Error('Every pin needs a linked product.');
-      const body = { title, instagram_handle: handle || null, is_active: active, pins: pins.map((p) => ({ product_id: p.product_id, label: p.label || null, x: p.x, y: p.y })) };
+      const body = { title, instagram_handle: handle || null, is_active: active, pins: pins.map((p) => ({ product_id: p.product_id, variant_id: p.variant_id, label: p.label || null, x: p.x, y: p.y })) };
       const saved = sel === 'new' ? (await api<{ data: { id: number } }>('admin/looks', { ...staff, method: 'POST', body })).data : (await api<{ data: { id: number } }>(`admin/looks/${sel}`, { ...staff, method: 'PUT', body })).data;
       if (file) { const form = new FormData(); form.append('image', file); await api(`admin/looks/${saved.id}/image`, { ...staff, method: 'POST', form }); }
       return saved.id;
@@ -137,7 +138,26 @@ export default function LooksEditor() {
                     <span className="min-w-0 flex-1 truncate text-sm">{p.product_id ? p.name : <em className="text-amber-700">Pick a product</em>}</span>
                     <button type="button" onClick={() => setPickFor(pickFor === p.key ? null : p.key)} className="text-xs underline">{p.product_id ? 'Change' : 'Pick'}</button>
                     <button type="button" aria-label={`Delete pin ${p.n}`} onClick={() => setPins((ps) => ps.filter((x) => x.key !== p.key))} className="text-ink/40 hover:text-red-600"><IconTrash width={16} height={16} /></button></div>
-                  {pickFor === p.key && <div className="mt-2"><ProductPicker onPick={(prod) => { patchPin(p.key, { product_id: prod.id, name: prod.name }); setPickFor(null); }} /></div>}
+                  {pickFor === p.key && <div className="mt-2"><ProductPicker onPick={async (prod) => {
+                    try {
+                      const detail = await api<{ data: { variants: (VariantRow & { is_active: boolean })[] } }>(`admin/products/${prod.id}`, staff);
+                      patchPin(p.key, { product_id: prod.id, variant_id: null, variants: detail.data.variants.filter((variant) => variant.is_active), name: prod.name });
+                      setPickFor(null);
+                    } catch (error) {
+                      toast(errorMessage(error), 'error');
+                    }
+                  }} /></div>}
+                  {p.product_id !== null && p.variants.length > 0 && (
+                    <select
+                      aria-label={`Variant for pin ${p.n}`}
+                      className="input mt-2 py-1.5 text-xs"
+                      value={p.variant_id ?? ''}
+                      onChange={(event) => patchPin(p.key, { variant_id: event.target.value ? Number(event.target.value) : null })}
+                    >
+                      <option value="">Use the default variant / choose on product page</option>
+                      {p.variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.title}</option>)}
+                    </select>
+                  )}
                   <input className="input mt-2 py-1.5 text-xs" placeholder="Pill label (defaults to product name)" value={p.label} maxLength={60} onChange={(e) => patchPin(p.key, { label: e.target.value })} />
                 </li>))}
               </ul>

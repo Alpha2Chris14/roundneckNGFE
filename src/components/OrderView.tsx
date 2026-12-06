@@ -148,7 +148,7 @@ export default function OrderView({ order, token, onChange }: { order: Order; to
           <div className="mb-4 flex items-center justify-between"><p className="font-semibold">Summary</p><span className="flex gap-1"><StatusBadge value={order.status} /></span></div>
           <ul className="divide-y divide-line">
             {order.items.map((i) => (
-              <li key={i.id} className="flex gap-3 py-3"><div className="h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-mist">{i.image_url && <img src={i.image_url} alt="" className="h-full w-full object-cover" />}</div>
+              <li key={i.id} className="flex gap-3 py-3"><div className="h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-mist">{i.image_url && <img src={i.image_url} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />}</div>
                 <div className="min-w-0 flex-1 text-sm"><p className="truncate font-medium">{i.name}</p>{i.variant_title && i.variant_title !== 'Default' && <p className="text-xs text-ink/55">{i.variant_title}</p>}<p className="text-xs text-ink/55">Qty {i.quantity}</p></div><p className="text-sm font-medium">{money(i.total)}</p></li>
             ))}
           </ul>

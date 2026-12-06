@@ -77,6 +77,34 @@ export async function api<T>(path: string, opts: RequestOpts = {}): Promise<T> {
   return (await requestFull<T>(path, opts)).body;
 }
 
+export async function download(path: string, opts: RequestOpts = {}): Promise<Blob> {
+  const headers: Record<string, string> = { Accept: 'text/csv', 'X-Session-Id': storage.sessionId, ...opts.headers };
+  const cur = storage.currency; if (cur) headers['X-Currency'] = cur;
+  const auth = opts.auth ?? 'customer';
+  const token = auth === 'staff' ? storage.adminToken : auth === 'customer' ? storage.token : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (storage.consent === 'denied') headers['X-Consent'] = 'denied';
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/${path.replace(/^\//, '')}${qs(opts.query)}`, { method: opts.method ?? 'GET', headers });
+  } catch {
+    throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');
+  }
+
+  if (!res.ok) {
+    const text = await res.text();
+    let json: unknown = null;
+    if (text) { try { json = JSON.parse(text); } catch { json = null; } }
+    const j = (json && typeof json === 'object' ? json : {}) as { message?: string; code?: string; errors?: Record<string, string[]> };
+    if (res.status === 401 && auth === 'customer' && token) { storage.token = null; window.dispatchEvent(new Event('auth:expired')); }
+    if (res.status === 401 && auth === 'staff' && token) { storage.adminToken = null; window.dispatchEvent(new Event('admin:expired')); }
+    throw new ApiError(res.status, j.message || `Request failed (${res.status})`, j.code, j.errors, j as Record<string, unknown>);
+  }
+
+  return res.blob();
+}
+
 /** Human-friendly message for any thrown value. */
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) {

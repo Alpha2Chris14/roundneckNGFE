@@ -4,13 +4,16 @@ export interface StoreSettings {
   store_name?: string | null; store_description?: string | null; support_email?: string | null; support_phone?: string | null;
   logo_url?: string | null; announcement?: string | null; navigation?: { label: string; url: string }[] | null;
   banners?: unknown[] | null; social_links?: Record<string, string> | null; return_policy?: string | null; default_country?: string | null;
+  ceo_name?: string | null; ceo_bio?: string | null; ceo_image_url?: string | null; homepage_videos?: string[] | null;
+  runway?: Partial<RunwaySettings> | null;
 }
 export interface StoreInfo { name: string; base_currency: string; currencies: Currency[]; prices_include_tax: boolean; settings: StoreSettings }
 
 export interface Category { id: number; parent_id: number | null; name: string; slug: string; image_url: string | null; description: string | null; children: Category[] }
 export interface Rating { avg: number; count: number }
 export interface ProductCard {
-  id: number; name: string; slug: string; short_description: string | null; image: string | null; image_alt: string | null; currency: string;
+  id: number; name: string; slug: string; short_description: string | null; image: string | null; image_alt: string | null;
+  hover_image?: string | null; hover_image_alt?: string | null; currency: string;
   price_from: number | null; original_price_from: number | null; on_sale: boolean; has_variants: boolean; default_variant_id: number | null;
   in_stock: boolean; is_featured: boolean; rating: Rating;
 }
@@ -45,7 +48,11 @@ export interface Cart {
   free_shipping: boolean; totals: Totals; warnings: { type: string; variant_id: number; message: string; available?: number }[]; needs_shipping: boolean;
 }
 
-export interface Address {
+export interface MapAddress {
+  line1?: string; city?: string; region?: string | null; postal_code?: string | null; country?: string;
+  latitude?: number | null; longitude?: number | null;
+}
+export interface Address extends MapAddress {
   id?: number; label?: string | null; first_name: string; last_name: string; phone?: string | null; line1: string; line2?: string | null; city: string;
   region?: string | null; postal_code?: string | null; country: string; is_default_shipping?: boolean; is_default_billing?: boolean;
 }
@@ -75,5 +82,6 @@ export interface PostCard { id: number; title: string; slug: string; excerpt: st
 
 // Runway (shoppable lookbook)
 export interface LookPin { id: number; number: number; x: number; y: number; label: string; product_id: number; product_slug: string; variant_id: number | null }
-export interface Look { id: number; title: string; slug: string; image_url: string; instagram_handle: string | null; pins: LookPin[]; pieces: ProductCard[] }
+export interface LookPiece extends ProductCard { variant_id: number | null; variant_title: string | null }
+export interface Look { id: number; title: string; slug: string; image_url: string; instagram_handle: string | null; pins: LookPin[]; pieces: LookPiece[] }
 export interface RunwaySettings { title: string; subtitle: string; desktop_style: 'cinema' | 'queue'; mobile_style: 'morph' | 'ring' | 'queue'; panel_radius: number }

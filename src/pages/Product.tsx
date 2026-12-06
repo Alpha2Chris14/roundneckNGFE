@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import ProductCard from '@/components/ProductCard';
-import { IconMinus, IconPlus, IconStar } from '@/components/icons';
+import { IconArrowLeft, IconArrowRight, IconMinus, IconPlus, IconStar, IconX } from '@/components/icons';
 import { Price } from '@/components/Price';
 import { ErrorBox, PageLoader } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
@@ -25,6 +25,9 @@ export default function Product() {
   const [qty, setQty] = useState(1);
   const [img, setImg] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const descriptionTrigger = useRef<HTMLButtonElement>(null);
+  const descriptionClose = useRef<HTMLButtonElement>(null);
 
   // renamed product: the API answers 301 with the new slug
   useEffect(() => {
@@ -58,6 +61,21 @@ export default function Product() {
     return vi.length ? vi : product.images.map((i) => ({ url: i.url, alt: i.alt }));
   }, [product, variant]);
   useEffect(() => setImg(0), [variant?.id]);
+  useEffect(() => {
+    if (!descriptionOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDescriptionOpen(false);
+    };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', closeOnEscape);
+    descriptionClose.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+      descriptionTrigger.current?.focus();
+    };
+  }, [descriptionOpen]);
 
   const status = (name: string, value: string): 'ok' | 'soldout' | 'none' => {
     if (!product) return 'none';
@@ -82,6 +100,10 @@ export default function Product() {
     setBusy(true);
     try { await add(variant.id, qty, product.id, gallery[img]?.url, sourceElement); } catch (e) { toast(errorMessage(e), 'error'); } finally { setBusy(false); }
   };
+  const moveImage = (direction: -1 | 1) => {
+    if (!gallery.length) return;
+    setImg((current) => (current + direction + gallery.length) % gallery.length);
+  };
 
   if (q.isLoading) return <PageLoader />;
   if (q.error instanceof ApiError && q.error.status === 301) return <PageLoader />;
@@ -89,51 +111,183 @@ export default function Product() {
   if (!product) return null;
 
   return (
-    <div className="container-x py-8 md:py-12">
-      <nav className="mb-6 text-xs text-ink/55"><Link to="/shop" className="hover:text-ink">Shop</Link>{product.categories[0] && <> / <Link to={`/shop?category=${product.categories[0].slug}`} className="hover:text-ink">{product.categories[0].name}</Link></>} / <span className="text-ink">{product.name}</span></nav>
-      <div className="grid gap-8 md:grid-cols-2 lg:gap-14" data-cart-source>
-        {/* gallery */}
-        <div>
-          <div className="aspect-[4/5] overflow-hidden rounded-2xl bg-mist">{gallery[img] ? <img src={gallery[img].url} alt={gallery[img].alt ?? product.name} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-ink/30">No image</div>}</div>
-          {gallery.length > 1 && <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">{gallery.map((g, i) => <button key={g.url} onClick={() => setImg(i)} aria-label={`Image ${i + 1}`} className={`h-20 w-16 shrink-0 overflow-hidden rounded-xl border-2 ${i === img ? 'border-ink' : 'border-transparent'}`}><img src={g.url} alt="" className="h-full w-full object-cover" /></button>)}</div>}
+    <div className="container-x py-6 md:py-10">
+      <div className="grid gap-8 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-16" data-cart-source>
+
+        {/* GALLERY */}
+        <div className="flex flex-col-reverse gap-3 md:sticky md:top-24 md:flex-row md:self-start">
+          {gallery.length > 1 && (
+            <div className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto md:max-h-[calc(100svh-8rem)] md:w-20 md:flex-col md:overflow-y-auto md:overflow-x-hidden">
+              {gallery.map((g, i) => (
+                <button
+                  key={`${g.url}-${i}`}
+                  type="button"
+                  onClick={() => setImg(i)}
+                  aria-label={`Image ${i + 1}`}
+                  aria-pressed={i === img}
+                  className={`h-24 w-20 shrink-0 overflow-hidden rounded-xl border-2 bg-mist transition ${i === img ? 'border-ink' : 'border-transparent opacity-70 hover:opacity-100'}`}
+                >
+                  <img src={g.url} alt="" referrerPolicy="no-referrer" className="h-full w-full object-contain p-1" />
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* absolute inset-0 pins the image to the frame so object-contain shows the WHOLE picture */}
+          <div className="relative aspect-[4/5] max-h-[calc(100svh-8rem)] min-w-0 flex-1 overflow-hidden rounded-3xl bg-mist">
+            {gallery[img] ? (
+              <img
+                src={gallery[img].url}
+                alt={gallery[img].alt ?? product.name}
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 h-full w-full object-contain p-4"
+              />
+            ) : (
+              <div className="grid h-full place-items-center text-ink/30">No image</div>
+            )}
+            {gallery.length > 1 && <>
+              <button type="button" onClick={() => moveImage(-1)} aria-label="Previous product image" className="absolute left-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-ink shadow transition hover:bg-white"><IconArrowLeft /></button>
+              <button type="button" onClick={() => moveImage(1)} aria-label="Next product image" className="absolute right-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-ink shadow transition hover:bg-white"><IconArrowRight /></button>
+              <span className="absolute bottom-3 right-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-medium text-ink">{img + 1} / {gallery.length}</span>
+            </>}
+          </div>
         </div>
 
-        {/* details */}
-        <div>
-          {product.brand && <p className="text-xs font-semibold uppercase tracking-wide text-ink/50">{product.brand.name}</p>}
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">{product.name}</h1>
-          {product.rating.count > 0 && <p className="mt-2 flex items-center gap-1 text-sm text-ink/70"><IconStar filled width={16} height={16} />{product.rating.avg.toFixed(1)} <span className="text-ink/45">({product.rating.count})</span></p>}
-          <p className="mt-4 text-xl">{variant ? <Price price={variant.price} original={variant.original_price} currency={variant.currency} /> : <span className="text-ink/50">Unavailable</span>}</p>
-          {product.short_description && <p className="mt-4 text-ink/70">{product.short_description}</p>}
+        {/* DETAILS (no inner scroll: the page scrolls normally) */}
+        <div className="md:py-2">
+          <nav className="mb-6 text-xs text-ink/55">
+            <Link to="/shop" className="hover:text-ink">Shop</Link>
+            {product.categories[0] && <> / <Link to={`/shop?category=${product.categories[0].slug}`} className="hover:text-ink">{product.categories[0].name}</Link></>}
+            {' / '}<span className="text-ink">{product.name}</span>
+          </nav>
 
-          {product.options.map((o) => (
-            <div key={o.name} className="mt-6">
-              <p className="label">{o.name}: <span className="font-semibold normal-case text-ink">{sel[o.name]}</span></p>
-              <div className="flex flex-wrap gap-2">
-                {o.values.map((v) => {
-                  const s = status(o.name, v.value);
-                  const on = sel[o.name] === v.value;
-                  if (v.swatch) return <button key={v.value} onClick={() => pick(o.name, v.value)} disabled={s === 'none'} aria-label={`${v.value}${s === 'soldout' ? ' (sold out)' : ''}`} aria-pressed={on} title={v.value} className={`relative h-10 w-10 rounded-full border-2 p-0.5 ${on ? 'border-ink' : 'border-line'} ${s === 'none' ? 'opacity-30' : ''}`}><span className="block h-full w-full rounded-full border border-black/10" style={{ background: v.swatch }} />{s === 'soldout' && <span className="absolute inset-0 grid place-items-center text-lg text-ink/60">/</span>}</button>;
-                  return <button key={v.value} onClick={() => pick(o.name, v.value)} disabled={s === 'none'} aria-pressed={on} className={`min-w-[3rem] rounded-full border px-4 py-2 text-sm font-medium transition ${on ? 'border-ink bg-ink text-white' : 'border-line hover:border-ink'} ${s === 'none' ? 'cursor-not-allowed opacity-30' : ''} ${s === 'soldout' && !on ? 'text-ink/40 line-through' : ''}`}>{v.value}</button>;
-                })}
-              </div>
+          {product.brand && <p className="text-xs font-semibold uppercase tracking-widest text-ink/50">{product.brand.name}</p>}
+          <h1 className="mt-1 text-4xl font-semibold tracking-tight">{product.name}</h1>
+          {product.rating.count > 0 && (
+            <p className="mt-2 flex items-center gap-1 text-sm text-ink/70">
+              <IconStar filled width={16} height={16} />{product.rating.avg.toFixed(1)} <span className="text-ink/45">({product.rating.count})</span>
+            </p>
+          )}
+          <p className="mt-4 text-2xl font-medium">
+            {variant ? <Price price={variant.price} original={variant.original_price} currency={variant.currency} /> : <span className="text-ink/50">Unavailable</span>}
+          </p>
+          {product.short_description && <p className="mt-4 leading-relaxed text-ink/70">{product.short_description}</p>}
+
+          {/* OPTIONS */}
+          {product.options.length > 0 && (
+            <div className="mt-6 space-y-6 border-t border-line pt-6">
+              {product.options.map((o) => (
+                <div key={o.name}>
+                  <p className="label">{o.name}: <span className="font-semibold normal-case text-ink">{sel[o.name]}</span></p>
+                  <div className="flex flex-wrap gap-2">
+                    {o.values.map((v) => {
+                      const s = status(o.name, v.value);
+                      const on = sel[o.name] === v.value;
+                      if (v.swatch) return (
+                        <button
+                          key={v.value}
+                          type="button"
+                          onClick={() => pick(o.name, v.value)}
+                          disabled={s === 'none'}
+                          aria-label={`${v.value}${s === 'soldout' ? ' (sold out)' : ''}`}
+                          aria-pressed={on}
+                          title={v.value}
+                          className={`relative h-10 w-10 rounded-full border-2 p-0.5 transition ${on ? 'border-ink' : 'border-line hover:border-ink/50'} ${s === 'none' ? 'opacity-30' : ''}`}
+                        >
+                          <span className="block h-full w-full rounded-full border border-black/10" style={{ background: v.swatch }} />
+                          {s === 'soldout' && <span className="absolute inset-0 grid place-items-center text-lg text-ink/60">/</span>}
+                        </button>
+                      );
+                      return (
+                        <button
+                          key={v.value}
+                          type="button"
+                          onClick={() => pick(o.name, v.value)}
+                          disabled={s === 'none'}
+                          aria-pressed={on}
+                          className={`min-w-[3rem] rounded-full border px-4 py-2 text-sm font-medium transition ${on ? 'border-ink bg-ink text-white' : 'border-line hover:border-ink'} ${s === 'none' ? 'cursor-not-allowed opacity-30' : ''} ${s === 'soldout' && !on ? 'text-ink/40 line-through' : ''}`}
+                        >
+                          {v.value}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
 
           {variant && variant.low_stock && <p className="mt-4 text-sm font-medium text-amber-700">Only {variant.low_stock} left</p>}
+
+          {/* QUANTITY + ADD TO CART */}
           <div className="mt-6 flex items-center gap-3">
             <div className="flex items-center rounded-full border border-line">
-              <button className="grid h-11 w-11 place-items-center disabled:opacity-30" disabled={qty <= (product.min_per_order || 1)} onClick={() => setQty((x) => x - 1)} aria-label="Decrease quantity"><IconMinus width={16} height={16} /></button>
+              <button type="button" className="grid h-12 w-11 place-items-center disabled:opacity-30" disabled={qty <= (product.min_per_order || 1)} onClick={() => setQty((x) => x - 1)} aria-label="Decrease quantity"><IconMinus width={16} height={16} /></button>
               <span className="w-8 text-center" aria-live="polite">{qty}</span>
-              <button className="grid h-11 w-11 place-items-center disabled:opacity-30" disabled={qty >= maxQty} onClick={() => setQty((x) => x + 1)} aria-label="Increase quantity"><IconPlus width={16} height={16} /></button>
+              <button type="button" className="grid h-12 w-11 place-items-center disabled:opacity-30" disabled={qty >= maxQty} onClick={() => setQty((x) => x + 1)} aria-label="Increase quantity"><IconPlus width={16} height={16} /></button>
             </div>
-            <button onClick={(event) => onAdd(event.currentTarget)} disabled={!variant || !variant.in_stock || busy} className="btn btn-primary h-11 flex-1 text-base">{!variant ? 'Choose options' : variant.in_stock ? (busy ? 'Adding…' : 'Add to cart') : 'Sold out'}</button>
+            <button
+              type="button"
+              onClick={(event) => onAdd(event.currentTarget)}
+              disabled={!variant || !variant.in_stock || busy}
+              className="btn btn-primary h-12 flex-1 text-base"
+            >
+              {!variant ? 'Choose options' : variant.in_stock ? (busy ? 'Adding…' : 'Add to cart') : 'Sold out'}
+            </button>
           </div>
-          {product.min_per_order > 1 && <p className="mt-2 text-xs text-ink/50">Minimum order: {product.min_per_order}</p>}
-          {variant && <p className="mt-4 text-xs text-ink/45">SKU {variant.sku}</p>}
-          {product.description && <div className="prose-lite mt-8 border-t border-line pt-6 text-sm" dangerouslySetInnerHTML={{ __html: product.description }} />}
+
+          {/* META */}
+          {(product.min_per_order > 1 || variant) && (
+            <div className="mt-6 space-y-1 border-t border-line pt-5 text-xs text-ink/50">
+              {product.min_per_order > 1 && <p>Minimum order: {product.min_per_order}</p>}
+              {variant && <p>SKU {variant.sku}</p>}
+            </div>
+          )}
+
+          {product.description && (
+            <button
+              type="button"
+              ref={descriptionTrigger}
+              onClick={() => setDescriptionOpen(true)}
+              className="mt-5 text-left text-sm font-medium underline underline-offset-4"
+            >
+              Read more
+            </button>
+          )}
         </div>
       </div>
+
+      {descriptionOpen && product.description && (
+        <div className="fixed inset-0 z-[80] grid place-items-center bg-black/55 p-4" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setDescriptionOpen(false);
+        }}>
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`product-description-title-${product.id}`}
+            onKeyDown={(event) => {
+              if (event.key !== 'Tab') return;
+              const focusable = event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+              const first = focusable[0];
+              const last = focusable[focusable.length - 1];
+              if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last?.focus();
+              } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first?.focus();
+              }
+            }}
+            className="relative flex max-h-[85svh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-line px-6 py-4">
+              <h2 id={`product-description-title-${product.id}`} className="text-lg font-semibold">About {product.name}</h2>
+              <button type="button" ref={descriptionClose} onClick={() => setDescriptionOpen(false)} aria-label="Close description" className="grid h-10 w-10 place-items-center rounded-full bg-mist text-ink hover:bg-line"><IconX /></button>
+            </div>
+            <div className="prose-lite min-h-0 overflow-y-auto px-6 py-5 text-sm" dangerouslySetInnerHTML={{ __html: product.description }} />
+          </section>
+        </div>
+      )}
 
       <Reviews slug={product.slug} />
       <Related slug={product.slug} />

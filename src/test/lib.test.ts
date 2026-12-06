@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, api, requestFull } from '@/lib/api';
+import { ApiError, api, download, requestFull } from '@/lib/api';
 import { formatMoney, toMajor, toMinor } from '@/lib/money';
 import { storage } from '@/lib/storage';
 
@@ -89,6 +89,26 @@ describe('api client', () => {
     expect(e).toBeInstanceOf(ApiError);
     expect(e.status).toBe(0);
     expect(e.message).toMatch(/reach the server/i);
+  });
+
+  it('downloads a staff-only CSV with the staff bearer token', async () => {
+    storage.adminToken = 'staff-download-token';
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('date,orders\n2026-12-01,2', { status: 200, headers: { 'Content-Type': 'text/csv' } }));
+    const file = await download('admin/analytics/export/sales', { auth: 'staff', query: { from: '2026-12-01' } });
+    expect(file.size).toBeGreaterThan(0);
+    expect(file.type).toBe('text/csv');
+    expect((fetchMock.mock.calls[0][1]!.headers as Record<string, string>).Authorization).toBe('Bearer staff-download-token');
+    expect(String(fetchMock.mock.calls[0][0])).toContain('from=2026-12-01');
+  });
+
+  it('expires the staff session when a protected download returns 401', async () => {
+    storage.adminToken = 'expired-staff-token';
+    const seen = vi.fn(); window.addEventListener('admin:expired', seen);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(respond(401, { message: 'Unauthenticated.' }));
+    const error = (await download('admin/analytics/export/sales', { auth: 'staff' }).catch((x: unknown) => x)) as ApiError;
+    expect(error.status).toBe(401);
+    expect(storage.adminToken).toBeNull();
+    expect(seen).toHaveBeenCalled();
   });
 
   it('keeps guest order tokens per order number', () => {

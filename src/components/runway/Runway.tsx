@@ -1,29 +1,38 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '@/context/CartContext';
 import { useStore } from '@/context/StoreContext';
 import { useToast } from '@/context/ToastContext';
 import { errorMessage } from '@/lib/api';
 import { useMediaQuery } from '@/lib/hooks';
-import type { Look, ProductCard, RunwaySettings } from '@/lib/types';
+import type { Look, LookPiece, ProductCard, RunwaySettings } from '@/lib/types';
 import { IconArrowLeft, IconArrowRight, IconInstagram, IconPlus } from '../icons';
 
 type Style = RunwaySettings['desktop_style'] | RunwaySettings['mobile_style'];
+const DISPLAY_STYLES: { value: Style; label: string }[] = [
+  { value: 'ring', label: 'Gallery Arc' },
+  { value: 'cinema', label: 'Catwalk Cinema' },
+  { value: 'queue', label: 'Editorial Trio' },
+];
 
 /** Where a look stands, relative to the active one (offset 0 = front and centre). */
-export function place(offset: number, style: Style): { x: number; scale: number; opacity: number; rotate: number; z: number } {
+export function place(offset: number, style: Style, total = 27): { x: number; scale: number; opacity: number; rotate: number; z: number } {
   const a = Math.abs(offset);
   const s = Math.sign(offset);
   const z = 100 - a;
   switch (style) {
-    case 'queue':   // classic queue: an even row
-      return { x: offset * 30, scale: 0.86, opacity: a > 2 ? 0 : offset === 0 ? 1 : 0.88, rotate: 0, z };
+    case 'queue':   // three equally sized portraits with generous spacing
+      return { x: offset * 35, scale: 1, opacity: a <= 1 ? 1 : 0, rotate: 0, z: z - a * 5 };
     case 'morph':   // phone: the front model plus a peek of the next
       if (offset === 0) return { x: 0, scale: 1, opacity: 1, rotate: 0, z };
       if (offset === 1) return { x: 54, scale: 0.74, opacity: 0.75, rotate: 0, z };
       return { x: s * 90, scale: 0.6, opacity: 0, rotate: 0, z };
-    case 'ring':    // phone: front model with neighbours turning away at the edges
-      return { x: offset * 40, scale: offset === 0 ? 1 : 0.8, opacity: a <= 1 ? 1 : 0, rotate: -offset * 40, z };
+    case 'ring': {
+      const depth = a * 36;
+      const scale = (1500 + depth) / 1500;
+      const opacity = a <= 1 ? 1 : a === 2 ? 0.24 : 0;
+      return { x: offset * 32, scale, opacity, rotate: -offset * 13, z: 1000 - a };
+    }
     case 'cinema':  // desktop: big hero model, a receding line-up on both sides
     default:
       if (offset === 0) return { x: 0, scale: 1, opacity: 1, rotate: 0, z };
@@ -33,7 +42,9 @@ export function place(offset: number, style: Style): { x: number; scale: number;
 
 export default function Runway({ looks, settings }: { looks: Look[]; settings: RunwaySettings }) {
   const desktop = useMediaQuery('(min-width: 768px)');
-  const style: Style = desktop ? settings.desktop_style : settings.mobile_style;
+  const [selectedStyle, setSelectedStyle] = useState<Style | null>(null);
+  const configuredStyle = desktop ? settings.desktop_style : settings.mobile_style;
+  const style: Style = selectedStyle ?? (configuredStyle === 'morph' ? 'cinema' : configuredStyle);
   const [active, setActive] = useState(0);
   const [pinId, setPinId] = useState<number | null>(null);
   const touch = useRef<{ x: number; moved: boolean } | null>(null);
@@ -75,46 +86,62 @@ export default function Runway({ looks, settings }: { looks: Look[]; settings: R
   return (
     <section id="shop-the-look" aria-roledescription="carousel" aria-label={settings.title} tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'ArrowRight') next(); if (e.key === 'ArrowLeft') prev(); }}
-      className="relative overflow-hidden bg-white outline-none" style={{ '--panel-radius': `${radius}px` } as CSSProperties}>
+      className="relative overflow-hidden bg-paper outline-none" style={{ '--panel-radius': `${radius}px` } as CSSProperties}>
       <div className="container-x pt-8 md:pt-14">
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl md:text-7xl">{settings.title}</h1>
-        {settings.subtitle && <p className="mt-2 max-w-md text-xs text-ink/55 sm:text-sm">{settings.subtitle}</p>}
+        <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.25em] text-ink/55">The Roundneck edit</p>
+        <h1 className="font-serif text-5xl font-normal leading-[1.05] tracking-tight sm:text-6xl md:text-8xl">{settings.title}</h1>
+        {settings.subtitle && <p className="mt-3 max-w-md text-sm leading-6 text-ink/60 sm:text-base">{settings.subtitle}</p>}
+        <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Runway display style">
+          {DISPLAY_STYLES.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setSelectedStyle(value)}
+              aria-pressed={style === value}
+              className={`rounded-full border px-3.5 py-2 text-xs font-medium transition sm:text-sm ${style === value ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink/70 hover:border-ink hover:text-ink'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="container-x grid gap-0 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
         {/* ----- stage ----- */}
         <div>
-          <div className="relative h-[58svh] min-h-[340px] select-none md:h-[68svh]" style={{ perspective: style === 'ring' ? 1400 : undefined, touchAction: 'pan-y' }}
+          <div className={`relative h-[58svh] min-h-[340px] select-none md:h-[68svh] ${style === 'ring' ? 'overflow-hidden' : ''}`} style={{ perspective: style === 'ring' ? '1500px' : undefined, perspectiveOrigin: '50% 46%', touchAction: 'pan-y' }}
             onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => { touch.current = null; }}>
-            {looks.map((l, i) => {
-              const o = ((i - activeIndex + n / 2) % n + n) % n - n / 2;
-              const p = place(o, style);
-              const isActive = o === 0;
-              return (
-                <div key={l.id} className="absolute bottom-0 h-full w-0 motion-reduce:transition-none" style={{ left: `${50 + p.x}%`, zIndex: p.z, transition: 'left 700ms cubic-bezier(.2,.8,.2,1)' }}>
-                  <div className="absolute bottom-0 left-0 h-full motion-reduce:transition-none" aria-hidden={p.opacity === 0} role="group" tabIndex={!isActive && p.opacity > 0 ? 0 : -1} aria-label={`${i + 1} of ${n}: ${l.title}`}
-                    style={{ transform: `translateX(-50%) scale(${p.scale}) rotateY(${p.rotate}deg)`, transformOrigin: '50% 100%', opacity: p.opacity, transition: 'transform 700ms cubic-bezier(.2,.8,.2,1), opacity 500ms', pointerEvents: p.opacity === 0 ? 'none' : 'auto', filter: isActive ? 'none' : 'saturate(.85)' }}
-                    onClick={() => { if (!isActive && !lastSwipe.current) go(i); }}
-                    onKeyDown={(e) => { if (!isActive && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(i); } }}>
-                    <div className="relative h-full">
-                      <img src={l.image_url} alt={`${l.title}${isActive ? '' : ''}`} draggable={false} loading={Math.abs(o) <= 1 ? 'eager' : 'lazy'} className="h-full w-auto max-w-none select-none object-contain" />
-                      <span className="pointer-events-none absolute -bottom-1 left-1/2 h-4 w-[72%] -translate-x-1/2 rounded-[50%] bg-black/25 blur-md" aria-hidden />
-                      {isActive && l.pins.map((pin) => (
-                        <div key={pin.id} className={`absolute z-20 flex items-center gap-1.5 ${pin.x > 58 ? 'flex-row-reverse' : ''}`} style={{ left: `${pin.x}%`, top: `${pin.y}%`, transform: pin.x > 58 ? 'translate(-18px,-50%)' : 'translate(-14px,-50%)' }}>
-                          <button onClick={(e) => { e.stopPropagation(); selectPin(pin.product_id, pin.id); }} aria-label={`Pin ${pin.number}: ${pin.label}`}
-                            className={`relative grid h-7 w-7 shrink-0 place-items-center rounded-full text-[11px] font-bold shadow-md transition ${pinId === pin.id ? 'scale-110 bg-ink text-white' : 'bg-white text-ink'}`}>
-                            <span className="absolute inset-0 animate-ping rounded-full bg-white/70 motion-reduce:hidden" aria-hidden />
-                            <span className="relative">{pin.number}</span>
-                          </button>
-                          <button onClick={(e) => { e.stopPropagation(); selectPin(pin.product_id, pin.id); }}
-                            className="whitespace-nowrap rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-medium shadow-md backdrop-blur max-sm:max-w-[90px] max-sm:truncate">{pin.label}</button>
-                        </div>
-                      ))}
+            <div className={`absolute inset-0 ${style === 'ring' ? 'runway-stage-3d' : ''}`}>
+              {looks.map((l, i) => {
+                const o = ((i - activeIndex + n / 2) % n + n) % n - n / 2;
+                const p = place(o, style, n);
+                const isActive = o === 0;
+                return (
+                  <div key={l.id} className="absolute bottom-0 h-full w-0 motion-reduce:transition-none" style={{ left: `${50 + p.x}%`, zIndex: p.z, transition: 'left 700ms cubic-bezier(.2,.8,.2,1)' }}>
+                    <div className={`absolute bottom-0 left-0 h-full motion-reduce:transition-none ${style === 'ring' ? 'runway-ring-card' : ''}`} aria-hidden={p.opacity === 0} role="group" tabIndex={!isActive && p.opacity > 0 ? 0 : -1} aria-label={`${i + 1} of ${n}: ${l.title}`}
+                      style={{ transform: style === 'ring' ? `translateX(-50%) translateZ(${-Math.abs(o) * 36}px) rotateY(${p.rotate}deg) scale(${p.scale})` : `translateX(-50%) scale(${p.scale}) rotateY(${p.rotate}deg)`, transformOrigin: '50% 100%', opacity: p.opacity, transition: 'transform 700ms cubic-bezier(.2,.8,.2,1), opacity 700ms ease, filter 700ms ease', pointerEvents: p.opacity < 0.45 ? 'none' : 'auto', filter: style === 'ring' && Math.abs(o) > 1 ? `blur(${(Math.abs(o) - 1) * 1.5}px)` : 'none' }}
+                      onClick={() => { if (!isActive && !lastSwipe.current) go(i); }}
+                      onKeyDown={(e) => { if (!isActive && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(i); } }}>
+                      <div className="relative h-full">
+                        <img src={l.image_url} alt={l.title} draggable={false} loading={Math.abs(o) <= 1 ? 'eager' : 'lazy'} className="h-full w-auto max-w-none select-none object-contain" />
+                        <span className="pointer-events-none absolute -bottom-1 left-1/2 h-4 w-[72%] -translate-x-1/2 rounded-[50%] bg-black/25 blur-md" aria-hidden />
+                        {isActive && l.pins.map((pin) => (
+                          <div key={pin.id} className={`absolute z-20 flex items-center gap-1.5 ${pin.x > 58 ? 'flex-row-reverse' : ''}`} style={{ left: `${pin.x}%`, top: `${pin.y}%`, transform: pin.x > 58 ? 'translate(-18px,-50%)' : 'translate(-14px,-50%)' }}>
+                            <button onClick={(e) => { e.stopPropagation(); selectPin(pin.product_id, pin.id); }} aria-label={`Pin ${pin.number}: ${pin.label}`}
+                              className={`relative grid h-7 w-7 shrink-0 place-items-center rounded-full text-[11px] font-bold shadow-md transition ${pinId === pin.id ? 'scale-110 bg-ink text-white' : 'bg-white text-ink'}`}>
+                              <span className="absolute inset-0 animate-ping rounded-full bg-white/70 motion-reduce:hidden" aria-hidden />
+                              <span className="relative">{pin.number}</span>
+                            </button>
+                            <button onClick={(e) => { e.stopPropagation(); selectPin(pin.product_id, pin.id); }}
+                              className="whitespace-nowrap rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-medium shadow-md backdrop-blur max-sm:max-w-[90px] max-sm:truncate">{pin.label}</button>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
 
             {look.instagram_handle && (
               <a href={`https://instagram.com/${look.instagram_handle}`} target="_blank" rel="noreferrer" onPointerDown={(e) => e.stopPropagation()}
@@ -153,6 +180,38 @@ export default function Runway({ looks, settings }: { looks: Look[]; settings: R
 }
 
 function LookPanel({ look, selected, desktop }: { look: Look; selected: number | null; desktop: boolean }) {
+  const { addMany } = useCart();
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const addFullLook = async (sourceElement: HTMLButtonElement) => {
+    const missingVariant = look.pieces.find((piece) => !piece.variant_id && !piece.default_variant_id);
+    if (missingVariant) {
+      toast(`Choose options for ${missingVariant.name} before adding this look.`, 'error');
+      navigate(`/p/${missingVariant.slug}`);
+      return;
+    }
+
+    const soldOut = look.pieces.find((piece) => !piece.in_stock);
+    if (soldOut) {
+      toast(`${soldOut.name} is currently sold out.`, 'error');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await addMany(look.pieces.map((piece) => ({
+        variantId: piece.variant_id ?? piece.default_variant_id!,
+        productId: piece.id,
+        imageUrl: piece.image,
+      })), sourceElement);
+    } catch (error) {
+      toast(errorMessage(error), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <aside className="mt-5 rounded-t-[var(--panel-radius)] bg-mist p-4 lg:mt-6 lg:self-start lg:rounded-[var(--panel-radius)] lg:p-5" aria-label="In this look">
       <div className="mb-3 flex items-baseline justify-between">
@@ -170,17 +229,25 @@ function LookPanel({ look, selected, desktop }: { look: Look; selected: number |
           </div>
         )}
       </div>
+      {look.pieces.length > 0 && (
+        <div className="mt-4 border-t border-ink/10 pt-4">
+          <button type="button" disabled={busy} onClick={(event) => void addFullLook(event.currentTarget)} className="btn btn-primary w-full disabled:opacity-60">
+            {busy ? 'Adding look…' : `Add ${look.pieces.length === 1 ? 'look' : 'all pieces'} to cart`}
+          </button>
+          <p className="mt-2 text-center text-[11px] leading-5 text-ink/55">Add every item styled on this model in one step.</p>
+        </div>
+      )}
     </aside>
   );
 }
 
-function Piece({ piece, highlighted }: { piece: ProductCard; highlighted: boolean }) {
+function Piece({ piece, highlighted }: { piece: LookPiece; highlighted: boolean }) {
   const { add } = useCart();
   const { format } = useStore();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
-  const pin = useMemo(() => piece.default_variant_id, [piece.default_variant_id]);
+  const pin = piece.variant_id ?? piece.default_variant_id;
   const onAdd = async (sourceElement: HTMLButtonElement) => {
     if (!pin) { navigate(`/p/${piece.slug}`); return; }
     setBusy(true);
@@ -189,10 +256,11 @@ function Piece({ piece, highlighted }: { piece: ProductCard; highlighted: boolea
   return (
     <div id={`piece-${piece.id}`} data-cart-source className={`flex min-w-[250px] snap-center items-center gap-3 rounded-2xl bg-white p-2.5 transition lg:min-w-0 ${highlighted ? 'ring-2 ring-ink' : 'ring-1 ring-line'}`}>
       <Link to={`/p/${piece.slug}`} className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-mist">
-        {piece.image && <img src={piece.image} alt={piece.image_alt ?? piece.name} className="h-full w-full object-cover" loading="lazy" />}
+        {piece.image && <img src={piece.image} alt={piece.image_alt ?? piece.name} referrerPolicy="no-referrer" className="h-full w-full object-cover" loading="lazy" />}
       </Link>
       <div className="min-w-0 flex-1">
         <Link to={`/p/${piece.slug}`} className="block truncate text-sm font-medium hover:underline">{piece.name}</Link>
+        {piece.variant_title && <p className="truncate text-[11px] text-ink/50">{piece.variant_title}</p>}
         <p className="text-sm">
           {format(piece.price_from, piece.currency)}
           {piece.original_price_from != null && piece.price_from != null && piece.original_price_from > piece.price_from && <span className="ml-1.5 text-xs text-ink/40 line-through">{format(piece.original_price_from, piece.currency)}</span>}

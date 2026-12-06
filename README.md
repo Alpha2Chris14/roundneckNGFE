@@ -20,7 +20,7 @@ CORS_ALLOWED_ORIGINS=http://localhost:3000
 ```
 Then `php artisan config:clear`. Run the API with `php artisan serve` (and `php artisan queue:work`).
 
-Other scripts: `npm run build` (production bundle in `dist/`), `npm test` (25 tests), `npm run typecheck`.
+Other scripts: `npm run build` (production bundle in `dist/`), `npm test` (27 tests), `npm run typecheck`.
 
 ## Environment variables
 | Variable | Purpose |
@@ -39,9 +39,10 @@ A full-height line-up of model cut-outs. Each look has numbered pins on the garm
 
 The supplied model sheets are split into individual, transparent poses and used as a looping 27-pose runway when no looks have been configured yet. The theme toggle is available in the header and remembers the shopper's choice.
 
-Display styles (set in the admin, as in your video's theme settings):
-- Desktop: **cinema** (enlarged front model, receding line-up) or **queue** (even row)
-- Phone: **morph** (front model + a peek of the next), **ring** (front model, neighbours turning away at the edges) or **queue**
+Display styles can be switched at any time using the runway controls:
+- **Gallery Arc:** full-height side poses turn gently around the selected look; farther poses recede with a soft blur.
+- **Catwalk Cinema:** a front-facing runway with a receding line-up and a peek at the next pose.
+- **Editorial Trio:** three full-height, evenly spaced front-facing looks with no overlapping or shrinking.
 - Panel corner radius (0-40 px)
 
 ### Create your looks

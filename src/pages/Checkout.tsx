@@ -12,6 +12,7 @@ import { COUNTRIES } from '@/lib/countries';
 import { useDebounced } from '@/lib/hooks';
 import { storage } from '@/lib/storage';
 import type { Address, Order, PaymentMethod, PaymentStart, ShippingRate } from '@/lib/types';
+import { MapAddressSelector } from '@/components/MapAddressSelector';
 
 const blank = (country: string): Address => ({ first_name: '', last_name: '', phone: '', line1: '', line2: '', city: '', region: '', postal_code: '', country });
 
@@ -111,6 +112,7 @@ export default function Checkout() {
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="First name" error={fe('shipping_address.first_name')}><input required className="input" autoComplete="given-name" value={addr.first_name} onChange={(e) => set('first_name', e.target.value)} /></Field>
               <Field label="Last name" error={fe('shipping_address.last_name')}><input required className="input" autoComplete="family-name" value={addr.last_name} onChange={(e) => set('last_name', e.target.value)} /></Field>
+              <div className="sm:col-span-2"><MapAddressSelector value={addr} onChange={(location) => setAddr((current) => ({ ...current, ...location }))} /></div>
               <div className="sm:col-span-2"><Field label="Address" error={fe('shipping_address.line1')}><input required className="input" autoComplete="address-line1" value={addr.line1} onChange={(e) => set('line1', e.target.value)} /></Field></div>
               <div className="sm:col-span-2"><Field label="Apartment, suite (optional)"><input className="input" autoComplete="address-line2" value={addr.line2 ?? ''} onChange={(e) => set('line2', e.target.value)} /></Field></div>
               <Field label="City" error={fe('shipping_address.city')}><input required className="input" autoComplete="address-level2" value={addr.city} onChange={(e) => set('city', e.target.value)} /></Field>
@@ -152,7 +154,7 @@ export default function Checkout() {
         <aside className="card h-fit space-y-4 p-5 lg:sticky lg:top-24">
           <p className="font-semibold">Order summary</p>
           <ul className="divide-y divide-line">{cart.items.map((i) => (
-            <li key={i.variant_id} className="flex gap-3 py-3"><div className="relative h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-mist">{i.image_url && <img src={i.image_url} alt="" className="h-full w-full object-cover" />}<span className="absolute right-0 top-0 grid h-5 min-w-[20px] place-items-center rounded-bl-lg bg-ink px-1 text-[10px] font-bold text-white">{i.quantity}</span></div>
+            <li key={i.variant_id} className="flex gap-3 py-3"><div className="relative h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-mist">{i.image_url && <img src={i.image_url} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />}<span className="absolute right-0 top-0 grid h-5 min-w-[20px] place-items-center rounded-bl-lg bg-ink px-1 text-[10px] font-bold text-white">{i.quantity}</span></div>
               <div className="min-w-0 flex-1 text-sm"><p className="truncate font-medium">{i.name}</p>{i.variant_title !== 'Default' && <p className="text-xs text-ink/55">{i.variant_title}</p>}</div><p className="text-sm">{format(i.line_total, cur)}</p></li>))}</ul>
           <CouponBox />
           <div className="space-y-1.5 text-sm">

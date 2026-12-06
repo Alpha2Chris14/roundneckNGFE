@@ -16,7 +16,7 @@ export function CartLines({ compact = false }: { compact?: boolean }) {
     <ul className="divide-y divide-line">
       {cart.items.map((i) => (
         <li key={i.variant_id} className="flex gap-3 py-4">
-          <Link to={`/p/${i.slug}`} className={`${compact ? 'h-20 w-16' : 'h-28 w-24'} shrink-0 overflow-hidden rounded-xl bg-mist`}>{i.image_url && <img src={i.image_url} alt={i.name} className="h-full w-full object-cover" />}</Link>
+          <Link to={`/p/${i.slug}`} className={`${compact ? 'h-20 w-16' : 'h-28 w-24'} shrink-0 overflow-hidden rounded-xl bg-mist`}>{i.image_url && <img src={i.image_url} alt={i.name} referrerPolicy="no-referrer" className="h-full w-full object-cover" />}</Link>
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex justify-between gap-2">
               <div className="min-w-0"><Link to={`/p/${i.slug}`} className="block truncate text-sm font-medium">{i.name}</Link>{i.variant_title !== 'Default' && <p className="text-xs text-ink/55">{i.variant_title}</p>}</div>

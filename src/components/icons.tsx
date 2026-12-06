@@ -3,6 +3,7 @@ type P = SVGProps<SVGSVGElement>;
 const base = (p: P) => ({ width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true, ...p });
 export const IconArrowLeft = (p: P) => <svg {...base(p)}><path d="M19 12H5M11 18l-6-6 6-6" /></svg>;
 export const IconArrowRight = (p: P) => <svg {...base(p)}><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
+export const IconArrowUp = (p: P) => <svg {...base(p)}><path d="M12 19V5M5 12l7-7 7 7" /></svg>;
 export const IconPlus = (p: P) => <svg {...base(p)}><path d="M12 5v14M5 12h14" /></svg>;
 export const IconMinus = (p: P) => <svg {...base(p)}><path d="M5 12h14" /></svg>;
 export const IconX = (p: P) => <svg {...base(p)}><path d="M6 6l12 12M18 6L6 18" /></svg>;

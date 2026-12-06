@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import ProductCard from '@/components/ProductCard';
-import { IconFilter, IconX } from '@/components/icons';
+import { IconArrowUp, IconFilter, IconX } from '@/components/icons';
 import { Empty, ErrorBox, Skeleton } from '@/components/ui';
 import { useStore } from '@/context/StoreContext';
 import { api } from '@/lib/api';
@@ -16,7 +16,16 @@ export default function Shop() {
   const [sp, setSp] = useSearchParams();
   const { currency, store, format } = useStore();
   const [drawer, setDrawer] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [showBackToTop, setShowBackToTop] = useState(false);
   const dec = store?.currencies.find((c) => c.code === currency)?.decimals ?? 2;
+
+  useEffect(() => {
+    const updateBackToTop = () => setShowBackToTop(window.scrollY > 480);
+    updateBackToTop();
+    window.addEventListener('scroll', updateBackToTop, { passive: true });
+    return () => window.removeEventListener('scroll', updateBackToTop);
+  }, []);
 
   // options are kept in the URL as  o.Size=M,L
   const options = useMemo(() => {
@@ -91,12 +100,13 @@ export default function Shop() {
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setDrawer(true)} className="btn btn-outline lg:hidden"><IconFilter width={16} height={16} />Filters{activeCount ? ` (${activeCount})` : ''}</button>
+          <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} aria-controls="shop-filters" className="btn btn-outline hidden lg:inline-flex"><IconFilter width={16} height={16} />{filtersOpen ? 'Hide filters' : 'Show filters'}</button>
           <select value={params.sort} onChange={(e) => set({ sort: e.target.value })} aria-label="Sort" className="rounded-full border border-line bg-white px-4 py-2.5 text-sm">{SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         </div>
       </div>
 
-      <div className="grid gap-10 lg:grid-cols-[240px_1fr]">
-        <aside className="hidden lg:block">{Filters}</aside>
+      <div className={`grid gap-10 ${filtersOpen ? 'lg:grid-cols-[240px_minmax(0,1fr)]' : 'lg:grid-cols-1'}`}>
+        <aside id="shop-filters" aria-hidden={!filtersOpen} className={`sticky top-24 hidden max-h-[calc(100svh_-_7rem)] self-start overflow-y-auto overscroll-contain pr-2 ${filtersOpen ? 'lg:block' : 'lg:hidden'}`}>{Filters}</aside>
         <div>
           {list.isError && <ErrorBox error={list.error} retry={() => list.refetch()} />}
           {list.isLoading && <div className="grid grid-cols-2 gap-4 md:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="aspect-[4/5]" />)}</div>}
@@ -121,6 +131,17 @@ export default function Shop() {
             <button onClick={() => setDrawer(false)} className="btn btn-primary mt-8 w-full">Show {list.data?.meta.total ?? ''} products</button>
           </div>
         </div>
+      )}
+      {showBackToTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Back to top"
+          title="Back to top"
+          className="fixed bottom-20 right-4 z-[45] grid h-11 w-11 place-items-center rounded-full bg-ink text-white shadow-xl transition hover:-translate-y-0.5 sm:bottom-24 sm:right-6"
+        >
+          <IconArrowUp />
+        </button>
       )}
     </div>
   );
