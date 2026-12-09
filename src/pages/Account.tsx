@@ -8,7 +8,6 @@ import { useToast } from '@/context/ToastContext';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { COUNTRIES } from '@/lib/countries';
 import type { Address, Paged } from '@/lib/types';
-import { IconBag, IconStar, IconUser } from '@/components/icons';
 import { MapAddressSelector } from '@/components/MapAddressSelector';
 
 export function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -21,32 +20,39 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
 
 export function AccountLayout() {
   const { user, logout } = useAuth();
-  const linkStyle = ({ isActive }: { isActive: boolean }) => `flex min-w-0 flex-col items-center gap-1 rounded-xl px-2 py-2 text-[10px] font-semibold transition sm:min-w-[66px] sm:text-xs lg:w-full lg:px-1 ${isActive ? 'bg-violet-100 text-violet-900' : 'text-slate-600 hover:bg-violet-50 hover:text-violet-900'}`;
+  const linkStyle = ({ isActive }: { isActive: boolean }) =>
+    `shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition lg:rounded-xl lg:py-2.5 ${isActive ? 'bg-ink text-white' : 'text-ink/70 hover:bg-mist hover:text-ink'}`;
   const avatar = (user?.name ?? user?.email ?? 'A').trim().slice(0, 1).toUpperCase();
   return (
-    <div className="container-x py-5 sm:py-8">
-      {user && !user.email_verified && <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Please verify your email address. Check your inbox for the confirmation link. <button className="ml-1 font-semibold underline" onClick={() => api('auth/email/resend', { method: 'POST' }).catch(() => undefined)}>Resend link</button></p>}
-      <div className="overflow-hidden rounded-[26px] border border-slate-200 bg-[#f2f3f4] shadow-sm">
-        <div className="grid min-h-[620px] lg:grid-cols-[82px_minmax(0,1fr)]">
-          <aside className="flex flex-row items-center justify-between gap-2 border-b border-slate-100 bg-white px-3 py-2 lg:flex-col lg:justify-start lg:border-b-0 lg:border-r lg:px-2 lg:py-5">
-            <Link to="/" aria-label="Roundneck home" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-900 text-sm font-black text-white">R</Link>
-            <nav aria-label="Account navigation" className="no-scrollbar flex min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto lg:mt-7 lg:flex-col lg:justify-start lg:gap-2">
-              <NavLink end to="/account" className={linkStyle}><IconUser width={19} height={19} /><span>Dashboard</span></NavLink>
-              <NavLink to="/shop" className={linkStyle}><IconBag width={19} height={19} /><span>Products</span></NavLink>
-              <Link to="/account#favorites" className={linkStyle({ isActive: false })}><IconStar width={19} height={19} /><span>Favorites</span></Link>
-              <NavLink to="/account/orders" className={linkStyle}><IconBag width={19} height={19} /><span>My orders</span></NavLink>
-              <NavLink to="/account/addresses" className={linkStyle}><span aria-hidden="true">⌖</span><span>Addresses</span></NavLink>
-              <NavLink to="/account/profile" className={linkStyle}><IconUser width={19} height={19} /><span>Profile</span></NavLink>
-            </nav>
-            <div className="flex min-w-0 items-center gap-2 lg:mt-auto lg:w-full lg:flex-col lg:gap-1">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-100 text-sm font-bold text-violet-900">{avatar}</span>
-              <span className="hidden max-w-[74px] text-center text-[10px] leading-3 text-slate-700 lg:block">{user?.name ?? 'Account'}</span>
-              <span className="hidden max-w-[74px] break-all text-center text-[8px] leading-3 text-slate-500 lg:block">{user?.email}</span>
-              <button onClick={logout} className="text-[10px] font-medium text-slate-500 hover:text-violet-900">Sign out</button>
+    <div className="container-x py-6 sm:py-10">
+      {user && !user.email_verified && <p className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Please verify your email address. Check your inbox for the confirmation link. <button className="ml-1 font-semibold underline" onClick={() => api('auth/email/resend', { method: 'POST' }).catch(() => undefined)}>Resend link</button></p>}
+
+      <div className="grid gap-6 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-8">
+        <aside className="rounded-2xl border border-line bg-white p-4 lg:sticky lg:top-24 lg:self-start lg:p-5">
+          <div className="flex items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-base font-semibold text-white">{avatar}</span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-ink">{user?.name ?? 'Account'}</p>
+              <p className="truncate text-xs text-ink/55">{user?.email}</p>
             </div>
-          </aside>
-          <main className="min-w-0 p-4 sm:p-6 lg:p-8"><Outlet /></main>
-        </div>
+          </div>
+
+          <nav aria-label="Account navigation" className="no-scrollbar -mx-1 mt-5 flex gap-1 overflow-x-auto px-1 lg:mx-0 lg:mt-8 lg:flex-col lg:overflow-visible lg:px-0">
+            <NavLink end to="/account" className={linkStyle}>Dashboard</NavLink>
+            <NavLink to="/account/orders" className={linkStyle}>Orders</NavLink>
+            <Link to="/account#favorites" className={linkStyle({ isActive: false })}>Favorites</Link>
+            <NavLink to="/account/addresses" className={linkStyle}>Addresses</NavLink>
+            <NavLink to="/account/profile" className={linkStyle}>Profile</NavLink>
+            <button onClick={logout} className="shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium text-ink/70 hover:bg-mist hover:text-ink lg:hidden">Sign out</button>
+          </nav>
+
+          <div className="mt-4 hidden border-t border-line pt-4 lg:block">
+            <Link to="/shop" className="block rounded-xl px-4 py-2.5 text-sm text-ink/70 hover:bg-mist hover:text-ink">Continue shopping</Link>
+            <button onClick={logout} className="block w-full rounded-xl px-4 py-2.5 text-left text-sm text-ink/70 hover:bg-mist hover:text-ink">Sign out</button>
+          </div>
+        </aside>
+
+        <main className="min-w-0"><Outlet /></main>
       </div>
     </div>
   );
@@ -61,14 +67,17 @@ export function AccountOrders() {
   if (q.isError) return <ErrorBox error={q.error} />;
   if (!q.data?.data.length) return <Empty title="No orders yet"><Link to="/shop" className="btn btn-primary mt-2">Start shopping</Link></Empty>;
   return (
-    <div className="space-y-3">
-      {q.data.data.map((o) => (
-        <Link key={o.number} to={`/orders/${o.number}`} className="card flex flex-wrap items-center justify-between gap-3 p-4 transition hover:border-ink">
-          <div><p className="font-medium">{o.number}</p><p className="text-xs text-ink/50">{new Date(o.placed_at).toLocaleDateString()} · {o.item_count} item{o.item_count === 1 ? '' : 's'}</p></div>
-          <div className="flex items-center gap-3"><StatusBadge value={o.status} /><StatusBadge value={o.payment_status} /><span className="font-semibold">{format(o.total, o.currency)}</span></div>
-        </Link>
-      ))}
-      {q.data.meta.last_page > 1 && <div className="flex justify-center gap-3 pt-4"><button className="btn btn-outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button><button className="btn btn-outline" disabled={page >= q.data.meta.last_page} onClick={() => setPage(page + 1)}>Next</button></div>}
+    <div>
+      <h1 className="mb-6 text-3xl font-semibold tracking-tight">Orders</h1>
+      <div className="space-y-3">
+        {q.data.data.map((o) => (
+          <Link key={o.number} to={`/orders/${o.number}`} className="card flex flex-wrap items-center justify-between gap-3 p-4 transition hover:border-ink">
+            <div><p className="font-medium">{o.number}</p><p className="text-xs text-ink/50">{new Date(o.placed_at).toLocaleDateString()} · {o.item_count} item{o.item_count === 1 ? '' : 's'}</p></div>
+            <div className="flex items-center gap-3"><StatusBadge value={o.status} /><StatusBadge value={o.payment_status} /><span className="font-semibold">{format(o.total, o.currency)}</span></div>
+          </Link>
+        ))}
+        {q.data.meta.last_page > 1 && <div className="flex justify-center gap-3 pt-4"><button className="btn btn-outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button><button className="btn btn-outline" disabled={page >= q.data.meta.last_page} onClick={() => setPage(page + 1)}>Next</button></div>}
+      </div>
     </div>
   );
 }
@@ -88,7 +97,10 @@ export function AccountAddresses() {
   if (q.isLoading) return <PageLoader />;
   return (
     <div>
-      <div className="mb-4 flex justify-end"><button className="btn btn-primary" onClick={() => { setErr(null); setEdit({ ...blank }); }}>Add address</button></div>
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold tracking-tight">Addresses</h1>
+        <button className="btn btn-primary" onClick={() => { setErr(null); setEdit({ ...blank }); }}>Add address</button>
+      </div>
       {q.data?.length === 0 && !edit && <Empty title="No saved addresses" />}
       <div className="grid gap-4 md:grid-cols-2">
         {q.data?.map((a) => (
@@ -139,22 +151,25 @@ export function AccountProfile() {
   };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-2">
-      <form onSubmit={saveProfile} className="card space-y-3 p-5"><p className="font-semibold">Profile</p>
-        <Field label="Name" error={perr?.field('name')}><input className="input" value={name} onChange={(e) => setName(e.target.value)} required /></Field>
-        <Field label="Phone" error={perr?.field('phone')}><input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={mk} onChange={(e) => setMk(e.target.checked)} /> Email me news and offers</label>
-        <button className="btn btn-primary">Save changes</button>
-      </form>
-      <form onSubmit={changePw} className="card space-y-3 p-5"><p className="font-semibold">Change password</p>
-        <Field label="Current password" error={pwerr?.field('current_password')}><input type="password" className="input" value={cur} onChange={(e) => setCur(e.target.value)} required autoComplete="current-password" /></Field>
-        <Field label="New password" error={pwerr?.field('password')}><input type="password" className="input" value={pw} onChange={(e) => setPw(e.target.value)} required minLength={10} autoComplete="new-password" /></Field>
-        <Field label="Confirm new password"><input type="password" className="input" value={pw2} onChange={(e) => setPw2(e.target.value)} required autoComplete="new-password" /></Field>
-        <button className="btn btn-primary">Change password</button>
-      </form>
-      <div className="card p-5"><p className="mb-3 font-semibold">Devices</p>
-        <ul className="divide-y divide-line text-sm">{sessions.data?.map((s) => <li key={s.id} className="flex items-center justify-between py-2.5"><span>{s.name} {s.current && <b className="ml-1 text-xs text-green-700">this device</b>}<span className="block text-xs text-ink/45">Last used {s.last_used_at ? new Date(s.last_used_at).toLocaleString() : 'never'}</span></span>{!s.current && <button className="text-xs underline" onClick={() => revoke(s.id)}>Sign out</button>}</li>)}</ul></div>
-      <div className="card border-red-200 p-5"><p className="font-semibold text-red-700">Delete account</p><p className="mt-1 text-sm text-ink/60">Your personal details are erased. Order records are kept for tax and legal reasons.</p><button onClick={del} className="btn btn-outline mt-3 text-red-700">Delete my account</button></div>
+    <div>
+      <h1 className="mb-6 text-3xl font-semibold tracking-tight">Profile</h1>
+      <div className="grid gap-8 xl:grid-cols-2">
+        <form onSubmit={saveProfile} className="card space-y-3 p-5"><p className="font-semibold">Details</p>
+          <Field label="Name" error={perr?.field('name')}><input className="input" value={name} onChange={(e) => setName(e.target.value)} required /></Field>
+          <Field label="Phone" error={perr?.field('phone')}><input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={mk} onChange={(e) => setMk(e.target.checked)} /> Email me news and offers</label>
+          <button className="btn btn-primary">Save changes</button>
+        </form>
+        <form onSubmit={changePw} className="card space-y-3 p-5"><p className="font-semibold">Change password</p>
+          <Field label="Current password" error={pwerr?.field('current_password')}><input type="password" className="input" value={cur} onChange={(e) => setCur(e.target.value)} required autoComplete="current-password" /></Field>
+          <Field label="New password" error={pwerr?.field('password')}><input type="password" className="input" value={pw} onChange={(e) => setPw(e.target.value)} required minLength={10} autoComplete="new-password" /></Field>
+          <Field label="Confirm new password"><input type="password" className="input" value={pw2} onChange={(e) => setPw2(e.target.value)} required autoComplete="new-password" /></Field>
+          <button className="btn btn-primary">Change password</button>
+        </form>
+        <div className="card p-5"><p className="mb-3 font-semibold">Devices</p>
+          <ul className="divide-y divide-line text-sm">{sessions.data?.map((s) => <li key={s.id} className="flex items-center justify-between py-2.5"><span>{s.name} {s.current && <b className="ml-1 text-xs text-green-700">this device</b>}<span className="block text-xs text-ink/45">Last used {s.last_used_at ? new Date(s.last_used_at).toLocaleString() : 'never'}</span></span>{!s.current && <button className="text-xs underline" onClick={() => revoke(s.id)}>Sign out</button>}</li>)}</ul></div>
+        <div className="card border-red-200 p-5"><p className="font-semibold text-red-700">Delete account</p><p className="mt-1 text-sm text-ink/60">Your personal details are erased. Order records are kept for tax and legal reasons.</p><button onClick={del} className="btn btn-outline mt-3 text-red-700">Delete my account</button></div>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { useCart } from '@/context/CartContext';
 import { useToast } from '@/context/ToastContext';
@@ -6,8 +7,11 @@ import { errorMessage } from '@/lib/api';
 import { rememberProduct } from '@/lib/productActivity';
 import { useAuth } from '@/context/AuthContext';
 import type { ProductCard as Card } from '@/lib/types';
-import { IconPlus, IconX } from './icons';
+import { IconX } from './icons';
 import { Price } from './Price';
+
+// Shared by all three action buttons: compact and wrap-safe on mobile, original size from `sm` up
+const actionBtn = 'h-auto min-h-10 w-full !px-2 py-2 text-xs leading-tight sm:h-9 sm:!px-4 sm:text-sm';
 
 export default function ProductCard({ product }: { product: Card }) {
   const { add } = useCart();
@@ -38,9 +42,10 @@ export default function ProductCard({ product }: { product: Card }) {
   }, [quickViewOpen]);
 
   return (
-    <div className="group relative" data-cart-source>
+    <div className="group relative overflow-hidden rounded-xl border border-line bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-lg" data-cart-source>
+      {/* IMAGE: fills the full width and height of the card's image area */}
       <div className="relative">
-        <Link to={`/p/${product.slug}`} onClick={() => rememberProduct(product, customerId)} className="relative block aspect-[4/5] overflow-hidden bg-white">
+        <Link to={`/p/${product.slug}`} onClick={() => rememberProduct(product, customerId)} className="relative block aspect-square overflow-hidden bg-white">
           {product.image ? (
             <>
               <img
@@ -48,7 +53,7 @@ export default function ProductCard({ product }: { product: Card }) {
                 alt={product.image_alt ?? product.name}
                 loading="lazy"
                 referrerPolicy="no-referrer"
-                className={`h-full w-full object-contain p-2 transition-opacity duration-300 ${hasHoverImage ? 'group-hover:opacity-0 group-focus-within:opacity-0' : ''}`}
+                className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-300 ${hasHoverImage ? 'group-hover:opacity-0 group-focus-within:opacity-0' : ''}`}
               />
               {product.hover_image && (
                 <img
@@ -56,7 +61,7 @@ export default function ProductCard({ product }: { product: Card }) {
                   alt={product.hover_image_alt ?? ''}
                   loading="lazy"
                   referrerPolicy="no-referrer"
-                  className="absolute inset-0 h-full w-full object-contain p-2 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-within:opacity-100"
+                  className="absolute inset-0 h-full w-full object-contain opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-within:opacity-100"
                 />
               )}
             </>
@@ -69,22 +74,41 @@ export default function ProductCard({ product }: { product: Card }) {
           ref={quickViewTrigger}
           onClick={() => setQuickViewOpen(true)}
           aria-label={`Quick view ${product.name}`}
-          className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-black/70 px-5 py-3 text-sm font-medium text-white opacity-0 shadow-lg backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
+          className="absolute bottom-3 left-3 right-3 z-10 rounded-full bg-white/95 px-4 py-2.5 text-sm font-medium text-ink opacity-0 shadow-lg backdrop-blur-sm transition duration-200 hover:bg-white group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 max-md:hidden"
         >
           Quick view
         </button>
       </div>
-      <Link to={`/p/${product.slug}`} onClick={() => rememberProduct(product, customerId)} className="mt-3 block text-center">
-        <h3 className="truncate text-sm font-medium">{product.name}</h3>
-        <div className="mt-1 flex items-center justify-center gap-1">
+
+      {/* INFO */}
+      <Link to={`/p/${product.slug}`} onClick={() => rememberProduct(product, customerId)} className="block px-2 pt-3 sm:px-3">
+        <h3 className="truncate text-sm font-medium text-ink">{product.name}</h3>
+        <div className="mt-1 flex flex-wrap items-center gap-x-1.5">
+          {product.has_variants && <span className="text-xs text-ink/50">From</span>}
           <Price price={product.price_from} original={product.original_price_from} currency={product.currency} className="text-sm" />
-          {product.has_variants && <span className="text-xs text-ink/50">from</span>}
         </div>
       </Link>
-      {product.default_variant_id && product.in_stock && (
-        <button onClick={quick} aria-label={`Add ${product.name} to cart`} className="absolute right-3 top-3 z-20 grid h-9 w-9 place-items-center rounded-full bg-white/90 opacity-0 shadow transition hover:bg-white group-hover:opacity-100 max-md:opacity-100"><IconPlus width={18} height={18} /></button>
-      )}
-      {quickViewOpen && (
+
+      {/* ACTION */}
+      <div className="p-2 sm:p-3">
+        {!product.in_stock ? (
+          <button type="button" disabled className={`btn btn-outline ${actionBtn} cursor-not-allowed opacity-50`}>Sold out</button>
+        ) : product.has_variants || !product.default_variant_id ? (
+          <Link
+            to={`/p/${product.slug}`}
+            onClick={() => rememberProduct(product, customerId)}
+            className={`btn btn-primary ${actionBtn}`}
+          >
+            <span className="sm:hidden">Options</span>
+            <span className="hidden sm:inline">Select options</span>
+          </Link>
+        ) : (
+          <button type="button" onClick={quick} aria-label={`Add ${product.name} to cart`} className={`btn btn-primary ${actionBtn}`}>Add to cart</button>
+        )}
+      </div>
+
+      {/* Portaled to <body>: the card's hover transform and overflow-hidden would otherwise trap this fixed overlay */}
+      {quickViewOpen && createPortal(
         <div
           className="fixed inset-0 z-[80] grid place-items-center bg-black/55 p-4"
           onMouseDown={(event) => {
@@ -119,9 +143,9 @@ export default function ProductCard({ product }: { product: Card }) {
             >
               <IconX />
             </button>
-            <div className="aspect-[4/5] overflow-hidden bg-white">
+            <div className="relative aspect-[4/5] overflow-hidden bg-white">
               {product.image
-                ? <img src={product.image} alt={product.image_alt ?? product.name} referrerPolicy="no-referrer" className="h-full w-full object-contain p-3" />
+                ? <img src={product.image} alt={product.image_alt ?? product.name} referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-contain" />
                 : <div className="grid h-full place-items-center text-sm text-ink/30">No image</div>}
             </div>
             <div className="flex flex-col justify-center p-6 pt-16 md:p-8">
@@ -140,7 +164,8 @@ export default function ProductCard({ product }: { product: Card }) {
               </Link>
             </div>
           </section>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

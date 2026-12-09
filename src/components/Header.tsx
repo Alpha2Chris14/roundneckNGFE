@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
@@ -26,11 +27,27 @@ export default function Header() {
   const suggest = useQuery({ queryKey: ['suggest', dq], enabled: dq.length >= 2, queryFn: async () => (await api<{ data: string[] }>('products/suggest', { auth: 'none', query: { q: dq } })).data });
 
   useEffect(() => { if (searching) box.current?.focus(); }, [searching]);
+
+  // Lock page scroll while the mobile menu is open, and close it on Escape
+  useEffect(() => {
+    if (!menu) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [menu]);
+
   const submit = (e: FormEvent, term = q) => { e.preventDefault(); if (term.trim()) { navigate(`/shop?q=${encodeURIComponent(term.trim())}`); setSearching(false); setQ(''); setMenu(false); } };
 
   const nav = (store?.settings.navigation?.length ? store.settings.navigation.map((n) => ({ label: n.label, to: n.url })) : (cats.data ?? []).slice(0, 6).map((c) => ({ label: c.name, to: `/shop?category=${c.slug}` })));
   const announcement = store?.settings.announcement;
   const brandName = store?.name && store.name !== 'My Store' ? store.name : 'Roundneckng';
+  const closeMenu = () => setMenu(false);
+  const mobileLink = 'rounded-lg px-2 py-3 hover:bg-mist';
 
   return (
     <header className="sticky top-0 z-40 bg-paper/90 backdrop-blur">
@@ -77,26 +94,28 @@ export default function Header() {
         </div>
       </div>
 
-      {menu && (
-        <div className="fixed inset-0 z-50 bg-white md:hidden">
+      {/* Portaled to <body> so backdrop-blur on the header can't trap this fixed overlay */}
+      {menu && createPortal(
+        <div className="fixed inset-0 z-[100] overflow-y-auto bg-paper text-ink md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="flex h-16 items-center justify-between border-b border-line px-4">
             <span className="text-lg font-bold">{brandName}</span>
-            <button onClick={() => setMenu(false)} aria-label="Close menu"><IconX /></button>
+            <button onClick={closeMenu} aria-label="Close menu"><IconX /></button>
           </div>
           <nav className="flex flex-col gap-1 p-4 text-lg font-medium">
-            <Link onClick={() => setMenu(false)} to="/shop" className="rounded-lg px-2 py-3 hover:bg-mist">Shop all</Link>
-            <a onClick={() => setMenu(false)} href="/#shop-the-look" className="rounded-lg px-2 py-3 hover:bg-mist">Shop the look</a>
-            <Link onClick={() => setMenu(false)} to={signedIn ? '/account' : '/login'} className="rounded-lg px-2 py-3 hover:bg-mist">My account</Link>
-            {nav.map((n) => <Link key={n.to + n.label} onClick={() => setMenu(false)} to={n.to} className="rounded-lg px-2 py-3 hover:bg-mist">{n.label}</Link>)}
-            <Link onClick={() => setMenu(false)} to="/blog" className="rounded-lg px-2 py-3 hover:bg-mist">Journal</Link>
-            <Link onClick={() => setMenu(false)} to="/track" className="rounded-lg px-2 py-3 hover:bg-mist">Track order</Link>
+            <Link onClick={closeMenu} to="/shop" className={mobileLink}>Shop all</Link>
+            <a onClick={closeMenu} href="/#shop-the-look" className={mobileLink}>Shop the look</a>
+            <Link onClick={closeMenu} to={signedIn ? '/account' : '/login'} className={mobileLink}>My account</Link>
+            {nav.map((n) => <Link key={n.to + n.label} onClick={closeMenu} to={n.to} className={mobileLink}>{n.label}</Link>)}
+            <Link onClick={closeMenu} to="/blog" className={mobileLink}>Journal</Link>
+            <Link onClick={closeMenu} to="/track" className={mobileLink}>Track order</Link>
             {store && store.currencies.length > 1 && (
               <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="input mt-4 w-40" aria-label="Currency">
                 {[store.base_currency, ...store.currencies.map((c) => c.code).filter((c) => c !== store.base_currency)].map((c) => <option key={c}>{c}</option>)}
               </select>
             )}
           </nav>
-        </div>
+        </div>,
+        document.body
       )}
     </header>
   );

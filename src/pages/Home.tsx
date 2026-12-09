@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import ProductCard from '@/components/ProductCard';
+import HeroSlider, { type HeroSlide } from '@/components/HeroSlider';
 import Runway from '@/components/runway/Runway';
 import { ErrorBox, Skeleton } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -43,9 +44,12 @@ export default function Home() {
       ? `tel:${store.settings.support_phone.replace(/[^\d+]/g, '')}`
       : socialLinks[0]?.[1];
   const showcase = looks.data?.data.length ? looks.data.data : LOCAL_LOOKS;
+  // optional: slides can be set from store settings later; otherwise the built-in slides are used
+  const heroSlides = (store?.settings as { hero_slides?: HeroSlide[] } | undefined)?.hero_slides;
 
   return (
     <>
+      <HeroSlider slides={heroSlides?.length ? heroSlides : undefined} />
       <Runway looks={showcase} settings={{ ...DEFAULT_RUNWAY, ...looks.data?.settings }} />
 
       <section className="container-x mt-16">
