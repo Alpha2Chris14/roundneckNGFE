@@ -1,6 +1,14 @@
 import { storage } from './storage';
 
-export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || 'http://roundneckngbe.test/api/v1';
+// export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || 'http://roundneckngbe.test/api/v1';
+const envBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '');
+
+export const API_BASE: string =
+  envBase || (import.meta.env.DEV ? 'http://roundneckngbe.test/api/v1' : '');
+
+if (!API_BASE) {
+  throw new Error('VITE_API_BASE_URL was not set when this app was built.');
+}
 
 export class ApiError extends Error {
   status: number; code?: string; errors?: Record<string, string[]>; data?: Record<string, unknown>;
